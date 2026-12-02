@@ -21,40 +21,43 @@ def evaluate_sshd_config(raw: str) -> list[Finding]:
     findings: list[Finding] = []
 
     permit_root = opts.get("permitrootlogin", "prohibit-password")
-    if permit_root == "no":
-        findings.append(Finding(
-            "LIN-SSH-001", "SSH Root Login Disabled", "linux",
-            Severity.HIGH, Status.PASS, f"PermitRootLogin={permit_root}",
-            "Keep PermitRootLogin set to no."
-        ))
-    else:
-        findings.append(Finding(
-            "LIN-SSH-001", "SSH Root Login Disabled", "linux",
-            Severity.HIGH, Status.FAIL, f"PermitRootLogin={permit_root}",
-            "Set 'PermitRootLogin no' in /etc/ssh/sshd_config and reload sshd."
-        ))
+    findings.append(Finding(
+        "LIN-SSH-001", "SSH Root Login Disabled", "linux",
+        Severity.HIGH, Status.PASS if permit_root == "no" else Status.FAIL,
+        f"PermitRootLogin={permit_root}",
+        "Set 'PermitRootLogin no' in /etc/ssh/sshd_config and reload sshd."
+    ))
 
     pass_auth = opts.get("passwordauthentication", "yes")
-    if pass_auth == "no":
-        findings.append(Finding(
-            "LIN-SSH-002", "SSH Password Authentication Disabled", "linux",
-            Severity.HIGH, Status.PASS, f"PasswordAuthentication={pass_auth}",
-            "Keep key-based authentication enforced."
-        ))
-    else:
-        findings.append(Finding(
-            "LIN-SSH-002", "SSH Password Authentication Disabled", "linux",
-            Severity.HIGH, Status.FAIL, f"PasswordAuthentication={pass_auth}",
-            "Disable PasswordAuthentication and enforce SSH keys."
-        ))
+    findings.append(Finding(
+        "LIN-SSH-002", "SSH Password Authentication Disabled", "linux",
+        Severity.HIGH, Status.PASS if pass_auth == "no" else Status.FAIL,
+        f"PasswordAuthentication={pass_auth}",
+        "Disable PasswordAuthentication and enforce SSH keys."
+    ))
 
     empty_pw = opts.get("permitemptypasswords", "no")
     findings.append(Finding(
         "LIN-SSH-003", "SSH Empty Passwords Prohibited", "linux",
-        Severity.CRITICAL,
-        Status.PASS if empty_pw == "no" else Status.FAIL,
+        Severity.CRITICAL, Status.PASS if empty_pw == "no" else Status.FAIL,
         f"PermitEmptyPasswords={empty_pw}",
         "Ensure 'PermitEmptyPasswords no' in /etc/ssh/sshd_config."
+    ))
+
+    max_tries = int(opts.get("maxauthtries", "6")) if opts.get("maxauthtries", "6").isdigit() else 6
+    findings.append(Finding(
+        "LIN-SSH-004", "SSH MaxAuthTries Hardened", "linux",
+        Severity.MEDIUM, Status.PASS if max_tries <= 4 else Status.WARN,
+        f"MaxAuthTries={max_tries}",
+        "Set 'MaxAuthTries 4' or lower in /etc/ssh/sshd_config."
+    ))
+
+    x11 = opts.get("x11forwarding", "no")
+    findings.append(Finding(
+        "LIN-SSH-005", "SSH X11 Forwarding Disabled", "linux",
+        Severity.LOW, Status.PASS if x11 == "no" else Status.WARN,
+        f"X11Forwarding={x11}",
+        "Set 'X11Forwarding no' unless GUI forwarding is explicitly required."
     ))
 
     return findings
