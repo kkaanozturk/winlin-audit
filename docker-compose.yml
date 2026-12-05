@@ -1,0 +1,8 @@
+services:
+  winlin-audit:
+    build: .
+    read_only: true
+    volumes:
+      - /etc/ssh/sshd_config:/etc/ssh/sshd_config:ro
+      - ./reports:/reports
+    command: ["--format", "html", "--output", "/reports/audit.html"]
